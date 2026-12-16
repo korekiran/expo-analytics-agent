@@ -1,0 +1,3 @@
+node_modules/
+tests/.test-page.html
+.DS_Store

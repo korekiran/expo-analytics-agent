@@ -1,0 +1,1021 @@
+<title>Expo Analytics Agent</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the pass. Question and checked ticket on the left; the kitchen's paperwork (how it works, metrics, golden set, data checks) on the right. */
+:root{
+  --bg:#f3f5f3; --surface:#ffffff; --sunk:#e9ecea; --ink:#18201c; --muted:#5b6660; --line:#d3d9d5; --grid:#e3e7e4;
+  --heat:#b35f00; --heat-soft:#fbecd9; --ok:#1f7a45; --ok-soft:#e1f2e7; --warn:#a15c00; --warn-soft:#fdf0d8; --bad:#b3261e; --bad-soft:#fbe4e2;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a;
+  --code-bg:#1d2421; --code-ink:#e3e9e5;
+  --f-display:"Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#111513; --surface:#1a1f1c; --sunk:#232925; --ink:#e6ebe8; --muted:#9aa59f; --line:#323a36; --grid:#2a312d;
+  --heat:#f0a43a; --heat-soft:#3a2a14; --ok:#5cc489; --ok-soft:#173225; --warn:#f0b04d; --warn-soft:#382a12; --bad:#f2827a; --bad-soft:#3a1d1b;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70;
+  --code-bg:#0b0e0c; --code-ink:#dfe7e2; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#111513; --surface:#1a1f1c; --sunk:#232925; --ink:#e6ebe8; --muted:#9aa59f; --line:#323a36; --grid:#2a312d;
+  --heat:#f0a43a; --heat-soft:#3a2a14; --ok:#5cc489; --ok-soft:#173225; --warn:#f0b04d; --warn-soft:#382a12; --bad:#f2827a; --bad-soft:#3a1d1b;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70;
+  --code-bg:#0b0e0c; --code-ink:#dfe7e2; color-scheme:dark }
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1260px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{border-bottom:1px solid var(--line);background:var(--surface)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-block:16px}
+.brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.brand h1{font-family:var(--f-display);font-weight:800;font-size:30px;letter-spacing:.02em;margin:0;text-transform:uppercase}
+.brand h1 span{color:var(--heat)}
+.brand p{margin:0;color:var(--muted);font-size:14px}
+.badge{font-family:var(--f-mono);font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--heat);color:var(--heat);background:var(--heat-soft)}
+main .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;padding-block:24px;align-items:start}
+@media (max-width:980px){ main .wrap{grid-template-columns:minmax(0,1fr)} }
+.label{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ask{display:flex;flex-direction:column;gap:10px}
+.askrow{display:flex;gap:8px}
+#q{flex:1;min-width:0;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+#q:focus{outline:none;border-color:var(--heat)}
+button,select{font:inherit}
+button{cursor:pointer}
+.btn{background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:0 18px;font-weight:600}
+.btn:disabled,.ghost:disabled{opacity:.5;cursor:default}
+:is(.btn,.chip,.seg button,.tab,.ghost,summary,select,input[type=checkbox]):focus-visible{outline:2px solid var(--heat);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:13px;text-align:left}
+.chip:hover{border-color:var(--heat)}
+.chip.agentq{border-style:dashed}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--muted);padding:6px 12px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.ghost{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 13px;font-weight:600;font-size:13.5px}
+.ghost:hover:not(:disabled){border-color:var(--heat)}
+.ticket{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ticket-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px 10px;border-bottom:1px dashed var(--line)}
+.ticket-q{font-size:15px;font-weight:500;min-width:0}
+.ticket-q small{display:block;font-family:var(--f-mono);font-size:11.5px;color:var(--muted);font-weight:400;letter-spacing:.04em;margin-bottom:2px;text-transform:uppercase}
+.stamp{flex:none;font-family:var(--f-display);font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase;padding:5px 10px;border:2px solid currentColor;border-radius:4px;transform:rotate(-2deg)}
+.stamp.ok{color:var(--ok)} .stamp.held{color:var(--warn)} .stamp.no{color:var(--bad)} .stamp.wait{color:var(--muted)}
+.ticket-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:16px}
+.big{font-family:var(--f-display);font-weight:800;font-size:44px;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.big small{font-size:18px;font-weight:600;color:var(--muted);margin-left:6px}
+.delta{font-family:var(--f-mono);font-size:13px;padding:3px 8px;border-radius:4px;display:inline-block}
+.delta.up{background:var(--ok-soft);color:var(--ok)} .delta.down{background:var(--bad-soft);color:var(--bad)} .delta.flat{background:var(--sunk);color:var(--muted)}
+.narr{margin:0;max-width:64ch}
+.prose{max-width:66ch;display:flex;flex-direction:column;gap:8px}
+.prose p{margin:0}
+.prose ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+mark{background:transparent;color:inherit;border-radius:3px;padding:0 2px}
+mark.ok{background:var(--ok-soft);box-shadow:inset 0 -2px 0 var(--ok)}
+mark.bad{background:var(--bad-soft);box-shadow:inset 0 -2px 0 var(--bad);font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.kv{background:var(--sunk);border-radius:8px;padding:10px 12px;min-width:0}
+.kv .v{font-family:var(--f-mono);font-size:13px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.num{font-family:var(--f-mono)}
+.tablewrap{overflow-x:auto}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.checks li{display:flex;gap:8px;align-items:baseline}
+.dot{flex:none;display:inline-block;width:8px;height:8px;border-radius:50%;transform:translateY(-1px)}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+details{border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+summary{cursor:pointer;padding:9px 12px;font-size:13px;font-weight:600}
+pre{margin:0;background:var(--code-bg);color:var(--code-ink);font-family:var(--f-mono);font-size:12.5px;line-height:1.55;padding:12px 14px;overflow-x:auto;border-radius:0 0 8px 8px;white-space:pre}
+.callout{border-radius:8px;padding:12px 14px;font-size:14px}
+.callout.held{background:var(--warn-soft);border-left:3px solid var(--warn)}
+.callout.no{background:var(--bad-soft);border-left:3px solid var(--bad)}
+.callout.ok{background:var(--ok-soft);border-left:3px solid var(--ok)}
+.note{font-size:13px;color:var(--muted);margin:0}
+.thinking{color:var(--muted);font-size:14px}
+.trace{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.trace li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.trace .call{font-family:var(--f-mono);font-size:12.5px;overflow-wrap:anywhere}
+.trace .call b{color:var(--heat);font-weight:500}
+.trace .res{font-size:13.5px;display:flex;gap:8px;align-items:baseline}
+.trace details pre{border-radius:0 0 8px 8px}
+.chart{display:flex;flex-direction:column;gap:6px}
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;transform:translateY(-3px)}
+aside{min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{flex:1;white-space:nowrap;border:0;background:transparent;color:var(--muted);padding:12px;font-size:13.5px;font-weight:600;border-bottom:2px solid transparent}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--heat)}
+.tabpane{padding:16px;display:flex;flex-direction:column;gap:12px}
+.metric{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px solid var(--line)}
+.metric:last-child{border-bottom:0}
+.metric b{font-size:14px}
+.metric code{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.metric span{font-size:13px;color:var(--muted)}
+.score{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.score .big{font-size:36px}
+.pass{color:var(--ok);font-weight:600} .fail{color:var(--bad);font-weight:600}
+.flow{display:flex;flex-direction:column;gap:6px}
+.step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;background:var(--sunk);border-radius:8px}
+.step .n{font-family:var(--f-display);font-weight:800;color:var(--heat);font-size:18px;line-height:1.2}
+.step b{display:block;font-size:14px}
+.step span{font-size:13px;color:var(--muted)}
+.scen{display:flex;flex-direction:column;gap:8px;background:var(--sunk);border-radius:8px;padding:12px}
+.scen label{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}
+.scen input{margin-top:4px;accent-color:var(--heat)}
+.scen span small{display:block;color:var(--muted);font-size:12.5px}
+.browse{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--surface);color:var(--ink);font-size:13.5px}
+.mini{font-size:12.5px} .mini td,.mini th{padding:5px 6px}
+footer{color:var(--muted);font-size:12.5px}
+footer .wrap{padding-block:8px 28px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <h1>Exp<span>o</span></h1>
+      <p>Every answer gets checked before it leaves the pass.</p>
+    </div>
+    <span class="badge">Sample data · fictional restaurants</span>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section aria-label="Ask a question">
+      <div class="ask">
+        <label class="label" for="q">Ask about the numbers</label>
+        <form class="askrow" id="askform">
+          <input id="q" autocomplete="off" placeholder="e.g. Which location had the biggest drop in covers last week?" value="How many covers did Larkspur do last Friday compared to the Friday before?">
+          <button class="btn" id="askbtn" type="submit" disabled>Ask</button>
+        </form>
+        <div class="chips" id="chips"></div>
+        <div class="row">
+          <span>Mode</span>
+          <div class="seg" role="group" aria-label="Mode">
+            <button type="button" id="m-agent" aria-pressed="false" disabled>Agent</button>
+            <button type="button" id="m-router" aria-pressed="false" disabled>Single metric</button>
+            <button type="button" id="m-offline" aria-pressed="true">Offline</button>
+          </div>
+          <span id="modenote">Checking whether Claude is available…</span>
+        </div>
+        <div class="row">
+          <button class="ghost" type="button" id="reportbtn" disabled>Draft last week's report</button>
+          <span>Claude writes it; Expo checks every number before it can go out.</span>
+        </div>
+      </div>
+      <div id="out"></div>
+    </section>
+
+    <aside>
+      <div class="panel">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" id="t-how" aria-selected="true" aria-controls="p-how">How it works</button>
+          <button class="tab" role="tab" id="t-metrics" aria-selected="false" aria-controls="p-metrics">Metrics</button>
+          <button class="tab" role="tab" id="t-golden" aria-selected="false" aria-controls="p-golden">Golden set</button>
+          <button class="tab" role="tab" id="t-data" aria-selected="false" aria-controls="p-data">Data &amp; checks</button>
+        </div>
+        <div class="tabpane" role="tabpanel" id="p-how">
+          <div class="flow">
+            <div class="step"><div class="n">1</div><div><b>Claude plans, code computes</b><span>The agent reads the question and calls certified-metric tools, as many times as the question needs. It never writes SQL and never produces a number on its own.</span></div></div>
+            <div class="step"><div class="n">2</div><div><b>Guardrails on every tool call</b><span>Each call is validated in code: certified metric, real location, dates inside the data. Anything else comes back refused, and the agent has to say so.</span></div></div>
+            <div class="step"><div class="n">3</div><div><b>Data checks before any number</b><span>Completeness and duplicate checks run on every source the metric touches. A late feed or a double load holds the answer instead of showing a wrong number.</span></div></div>
+            <div class="step"><div class="n">4</div><div><b>Certified SQL</b><span>Each metric has one definition and one piece of SQL, run against the warehouse (SQLite in the browser here, Redshift in production). The SQL shown is the SQL that ran.</span></div></div>
+            <div class="step"><div class="n">5</div><div><b>Grounding check on the words</b><span>Every number Claude writes, in an answer or a report, must match a certified result. One that doesn't is highlighted, and the answer is held.</span></div></div>
+            <div class="step"><div class="n">6</div><div><b>Measured before anyone sees it</b><span>The golden set scores routing and every number against values computed a second, independent way.</span></div></div>
+          </div>
+        </div>
+        <div class="tabpane" role="tabpanel" id="p-metrics" hidden></div>
+        <div class="tabpane" role="tabpanel" id="p-golden" hidden>
+          <p class="note">Questions with known answers. Expected values are computed straight from the source rows in plain code, not through Expo's SQL, so the two methods check each other. Expectations follow the data scenarios in Data &amp; checks.</p>
+          <div class="row"><button class="ghost" id="rungolden" type="button" disabled>Run golden set</button><span id="goldennote"></span></div>
+          <div id="goldenout"></div>
+        </div>
+        <div class="tabpane" role="tabpanel" id="p-data" hidden>
+          <div>
+            <div class="label" style="margin-bottom:6px">Break the data</div>
+            <div class="scen">
+              <label><input type="checkbox" id="sc-late" checked><span>Late labor feed<small>Halyard's labor row for Sun, Oct 25 hasn't loaded.</small></span></label>
+              <label><input type="checkbox" id="sc-dup"><span>Duplicate POS load<small>Ember Street's Sat, Oct 24 POS file was loaded twice.</small></span></label>
+            </div>
+          </div>
+          <div id="checksout"></div>
+          <div>
+            <div class="label" style="margin-bottom:6px">Browse the warehouse</div>
+            <div class="browse">
+              <select id="br-table" aria-label="Table"></select>
+              <select id="br-loc" aria-label="Location"></select>
+            </div>
+            <div class="tablewrap" id="browseout" style="margin-top:8px;max-height:340px;overflow:auto"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+<footer><div class="wrap">Prototype by Kiran Kore, built with Claude. All restaurants, figures and feeds are generated sample data for demonstration; none of it is real company data.</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/sql.js@1.8.0/dist/sql-asm.js"></script>
+<script>
+"use strict";
+/* ================= Calendar ================= */
+const DAY = 86400000;
+const iso = t => new Date(t).toISOString().slice(0,10);
+const ts = s => Date.parse(s + "T00:00:00Z");
+const addDays = (s,n) => iso(ts(s) + n*DAY);
+const dow = s => new Date(ts(s)).getUTCDay();
+const WD = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DATA_START = "2026-08-31", DATA_END = "2026-10-25", TODAY = "2026-10-26";
+const daysBetween = (a,b) => Math.round((ts(b)-ts(a))/DAY) + 1;
+function dateList(a,b){ const o=[]; for(let d=a; d<=b; d=addDays(d,1)) o.push(d); return o; }
+function fmtDay(s, y){ const d=new Date(ts(s)); return WD[d.getUTCDay()].slice(0,3)+", "+MON[d.getUTCMonth()].slice(0,3)+" "+d.getUTCDate()+(y?", "+d.getUTCFullYear():""); }
+function fmtShort(s){ const d=new Date(ts(s)); return MON[d.getUTCMonth()].slice(0,3)+" "+d.getUTCDate(); }
+function fmtRange(a,b){
+  if(a===b) return fmtDay(a,true);
+  const A=new Date(ts(a)), B=new Date(ts(b));
+  const last = new Date(Date.UTC(A.getUTCFullYear(),A.getUTCMonth()+1,0)).getUTCDate();
+  if(A.getUTCDate()===1 && B.getUTCMonth()===A.getUTCMonth() && B.getUTCDate()===last) return MON[A.getUTCMonth()]+" "+A.getUTCFullYear();
+  return fmtShort(a)+" – "+fmtShort(b)+", "+B.getUTCFullYear();
+}
+
+/* ================= Sample source data (deterministic) ================= */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rng = mulberry32(20261026);
+const LOCS = [
+  {id:"LRK", name:"Larkspur Trattoria", seats:110, hours:11, base:330, chk:58, keys:["larkspur","trattoria"], color:"--s1"},
+  {id:"HAL", name:"Halyard Oyster Bar", seats:80, hours:10, base:240, chk:72, keys:["halyard","oyster"], color:"--s2"},
+  {id:"EMB", name:"Ember Street Grill", seats:140, hours:12, base:420, chk:44, keys:["ember","grill"], color:"--s3"},
+];
+const locById = id => LOCS.find(l=>l.id===id);
+const DOWF = [1.0,0.74,0.8,0.9,1.0,1.3,1.36];
+const r2 = x => Math.round(x*100)/100;
+const POS=[], LAB_ALL=[], RES=[], SRV=[];
+for(const d of dateList(DATA_START, DATA_END)){
+  const trend = 1 + 0.002*daysBetween(DATA_START,d);
+  for(const L of LOCS){
+    const total = L.base*DOWF[dow(d)]*trend*(0.9+rng()*0.2);
+    const lunch = Math.round(total*0.35), dinner = Math.round(total*0.65);
+    const ls = r2(lunch*L.chk*0.72*(0.95+rng()*0.1)), ds = r2(dinner*L.chk*1.14*(0.95+rng()*0.1));
+    POS.push({biz_date:d, location_id:L.id, daypart:"lunch", covers:lunch, net_sales:ls, checks:Math.round(lunch/2.3)});
+    POS.push({biz_date:d, location_id:L.id, daypart:"dinner", covers:dinner, net_sales:ds, checks:Math.round(dinner/2.3)});
+    const cost = r2((ls+ds)*(0.27+rng()*0.06));
+    LAB_ALL.push({biz_date:d, location_id:L.id, labor_cost:cost, labor_hours:r2(cost/(23.5+rng()*2))});
+    const booked = Math.round(dinner*0.7*(0.9+rng()*0.2));
+    RES.push({biz_date:d, location_id:L.id, booked_covers:booked, no_shows:Math.round(booked*(0.03+rng()*0.05))});
+    SRV.push({biz_date:d, location_id:L.id, responses:6+Math.floor(rng()*14), avg_score:r2(4.25+rng()*0.6)});
+  }
+}
+const SCEN = {late:true, dup:false};
+const LATE = {loc:"HAL", date:"2026-10-25"}, DUP = {loc:"EMB", date:"2026-10-24"};
+const currentLAB = () => SCEN.late ? LAB_ALL.filter(r=>!(r.location_id===LATE.loc && r.biz_date===LATE.date)) : LAB_ALL;
+
+/* ================= Sources & certified metrics ================= */
+const SOURCES = {
+  pos:{table:"pos_daily", label:"POS", loaded:"Oct 26, 2026 5:42 AM ET", keys:"location_id, biz_date, daypart", measure:"net_sales", src:()=>POS},
+  lab:{table:"labor_daily", label:"Labor / HR", loaded:"Oct 26, 2026 5:55 AM ET", keys:"location_id, biz_date", measure:"labor_cost", src:()=>LAB_ALL},
+  res:{table:"reservations", label:"Reservations", loaded:"Oct 26, 2026 5:38 AM ET", keys:"location_id, biz_date", measure:"booked_covers", src:()=>RES},
+  srv:{table:"guest_survey", label:"Guest survey", loaded:"Oct 26, 2026 6:04 AM ET", keys:"location_id, biz_date", measure:"responses", src:()=>SRV},
+};
+const CTE = {
+  pos: f => `SELECT location_id, SUM(net_sales) AS net_sales, SUM(covers) AS covers,\n         COUNT(DISTINCT biz_date) AS days\n  FROM pos_daily\n  WHERE ${f}\n  GROUP BY location_id`,
+  lab: f => `SELECT location_id, SUM(labor_cost) AS labor_cost, SUM(labor_hours) AS labor_hours\n  FROM labor_daily\n  WHERE ${f}\n  GROUP BY location_id`,
+  res: f => `SELECT location_id, SUM(booked_covers) AS booked_covers, SUM(no_shows) AS no_shows\n  FROM reservations\n  WHERE ${f}\n  GROUP BY location_id`,
+  srv: f => `SELECT location_id, SUM(responses) AS responses, SUM(responses * avg_score) AS score_points\n  FROM guest_survey\n  WHERE ${f}\n  GROUP BY location_id`,
+};
+const METRICS = {
+  net_sales:{name:"Net sales", def:"Sum of net sales across lunch and dinner, after discounts, before tax and tip.", ctes:["pos"], expr:"ROUND(SUM(pos.net_sales), 2)", fmt:"money0", higher:true},
+  covers:{name:"Covers", def:"Guests served, lunch plus dinner.", ctes:["pos"], expr:"SUM(pos.covers)", fmt:"int", higher:true},
+  check_average:{name:"Average check", def:"Net sales divided by covers (spend per guest).", ctes:["pos"], expr:"ROUND(SUM(pos.net_sales) * 1.0 / SUM(pos.covers), 2)", fmt:"money2", higher:true},
+  labor_pct:{name:"Labor %", def:"Labor cost as a percent of net sales.", ctes:["pos","lab"], expr:"ROUND(100.0 * SUM(lab.labor_cost) / SUM(pos.net_sales), 1)", fmt:"pct", higher:false},
+  splh:{name:"Sales per labor hour", def:"Net sales divided by labor hours worked.", ctes:["pos","lab"], expr:"ROUND(SUM(pos.net_sales) / SUM(lab.labor_hours), 2)", fmt:"money2", higher:true},
+  revpash:{name:"RevPASH", def:"Revenue per available seat-hour: net sales divided by seats × open hours × days.", ctes:["pos"], expr:"ROUND(SUM(pos.net_sales) / SUM(l.seats * l.open_hours * pos.days), 2)", fmt:"money2", higher:true},
+  no_show_rate:{name:"No-show rate", def:"Reserved covers that didn't arrive, as a percent of booked covers.", ctes:["res"], expr:"ROUND(100.0 * SUM(res.no_shows) / SUM(res.booked_covers), 1)", fmt:"pct", higher:false},
+  guest_score:{name:"Guest score", def:"Response-weighted average post-visit survey score, out of 5.", ctes:["srv"], expr:"ROUND(SUM(srv.score_points) / SUM(srv.responses), 2)", fmt:"score", higher:true},
+};
+function fmtVal(v, f){
+  if(v==null || isNaN(v)) return "—";
+  if(f==="money0") return "$"+Math.round(v).toLocaleString("en-US");
+  if(f==="money2") return "$"+v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  if(f==="int") return Math.round(v).toLocaleString("en-US");
+  if(f==="pct") return v.toFixed(1)+"%";
+  if(f==="score") return v.toFixed(2);
+  return String(v);
+}
+function fmtCompact(v, f){
+  if(f==="money0") return v>=10000 ? "$"+(v/1000).toFixed(v>=100000?0:1)+"K" : "$"+Math.round(v).toLocaleString("en-US");
+  if(f==="int") return v>=10000 ? (v/1000).toFixed(1)+"K" : Math.round(v).toLocaleString("en-US");
+  return fmtVal(v,f);
+}
+function changeOf(cur, prev, M){
+  if(cur==null || prev==null || prev===0) return null;
+  const pts = M.fmt==="pct", d = pts ? cur-prev : (cur-prev)/prev*100;
+  return {d, pts, text:(d>=0?"+":"-")+Math.abs(d).toFixed(1)+(pts?" pts":"%")};
+}
+function buildSQL(metric, loc, start, end, groupBy){
+  const M = METRICS[metric];
+  let f = `biz_date BETWEEN '${start}' AND '${end}'`;
+  if(loc!=="ALL") f += `\n    AND location_id = '${loc}'`;
+  const withs = M.ctes.map(c => `${c} AS (\n  ${CTE[c](f)}\n)`).join(",\n");
+  const from = M.ctes[0] + M.ctes.slice(1).map(c=>`\nJOIN ${c} USING (location_id)`).join("") + "\nJOIN locations l USING (location_id)";
+  const sel = groupBy==="location" ? `SELECT l.name AS location, ${M.expr} AS value` : `SELECT ${M.expr} AS value`;
+  const tail = groupBy==="location" ? "\nGROUP BY l.name\nORDER BY value DESC" : "";
+  return `-- certified metric: ${metric}\nWITH ${withs}\n${sel}\nFROM ${from}${tail};`;
+}
+
+/* ================= Warehouse ================= */
+let SQLlib = null, db = null;
+async function buildDB(){
+  if(!SQLlib) SQLlib = await initSqlJs();
+  if(db) db.close();
+  db = new SQLlib.Database();
+  db.run(`CREATE TABLE locations(location_id TEXT PRIMARY KEY, name TEXT, seats INT, open_hours INT);
+          CREATE TABLE pos_daily(biz_date TEXT, location_id TEXT, daypart TEXT, covers INT, net_sales REAL, checks INT);
+          CREATE TABLE labor_daily(biz_date TEXT, location_id TEXT, labor_cost REAL, labor_hours REAL);
+          CREATE TABLE reservations(biz_date TEXT, location_id TEXT, booked_covers INT, no_shows INT);
+          CREATE TABLE guest_survey(biz_date TEXT, location_id TEXT, responses INT, avg_score REAL);`);
+  const ins = (sql, rows, cols) => { const st=db.prepare(sql); db.run("BEGIN"); for(const r of rows) st.run(cols.map(c=>r[c])); db.run("COMMIT"); st.free(); };
+  const pos = SCEN.dup ? POS.concat(POS.filter(r=>r.location_id===DUP.loc && r.biz_date===DUP.date)) : POS;
+  ins("INSERT INTO locations VALUES (?,?,?,?)", LOCS.map(l=>({location_id:l.id,name:l.name,seats:l.seats,open_hours:l.hours})), ["location_id","name","seats","open_hours"]);
+  ins("INSERT INTO pos_daily VALUES (?,?,?,?,?,?)", pos, ["biz_date","location_id","daypart","covers","net_sales","checks"]);
+  ins("INSERT INTO labor_daily VALUES (?,?,?,?)", currentLAB(), ["biz_date","location_id","labor_cost","labor_hours"]);
+  ins("INSERT INTO reservations VALUES (?,?,?,?)", RES, ["biz_date","location_id","booked_covers","no_shows"]);
+  ins("INSERT INTO guest_survey VALUES (?,?,?,?)", SRV, ["biz_date","location_id","responses","avg_score"]);
+}
+function query(sql){ const r=db.exec(sql); if(!r.length) return []; const {columns, values}=r[0]; return values.map(v=>Object.fromEntries(columns.map((c,i)=>[c,v[i]]))); }
+
+/* ================= Guardrails ================= */
+function integrity(metric, loc, start, end){
+  const locs = loc==="ALL" ? LOCS.map(l=>l.id) : [loc];
+  const want = dateList(start, end);
+  const lf = loc==="ALL" ? "" : ` AND location_id = '${loc}'`;
+  return METRICS[metric].ctes.map(c => {
+    const S = SOURCES[c];
+    const have = new Set(query(`SELECT DISTINCT location_id, biz_date FROM ${S.table} WHERE biz_date BETWEEN '${start}' AND '${end}'${lf}`).map(r=>r.location_id+"|"+r.biz_date));
+    const missing = [];
+    for(const l of locs) for(const d of want) if(!have.has(l+"|"+d)) missing.push({loc:l, date:d});
+    const dupRows = query(`SELECT location_id, biz_date, COUNT(*) AS n FROM ${S.table} WHERE biz_date BETWEEN '${start}' AND '${end}'${lf} GROUP BY ${S.keys} HAVING COUNT(*) > 1`);
+    const dups = [...new Map(dupRows.map(r=>[r.location_id+"|"+r.biz_date,{loc:r.location_id,date:r.biz_date}])).values()];
+    return {src:c, expected:locs.length*want.length, found:locs.length*want.length-missing.length, missing, dups};
+  });
+}
+const isBlocked = checks => checks.some(c=>c.missing.length || c.dups.length);
+function heldReason(checks){
+  const parts=[];
+  for(const c of checks){
+    const by = (arr) => { const m={}; for(const x of arr){ (m[x.loc] ||= []).push(fmtDay(x.date)); } return Object.entries(m); };
+    for(const [l,ds] of by(c.missing)) parts.push(`${SOURCES[c.src].label} for ${locById(l).name} is missing ${ds.join(", ")}`);
+    for(const [l,ds] of by(c.dups)) parts.push(`${SOURCES[c.src].label} for ${locById(l).name} has duplicate rows on ${ds.join(", ")}`);
+  }
+  return parts.join("; ") + ".";
+}
+function validatePlan(p){
+  if(!p || typeof p!=="object") return {ok:false, reason:"The question couldn't be read as a request for a certified metric."};
+  if(p.refuse) return {ok:false, reason:String(p.reason || "That isn't something Expo can answer reliably.")};
+  if(!METRICS[p.metric]) return {ok:false, reason:"That isn't one of the certified metrics."};
+  p.location = String(p.location||"ALL").toUpperCase();
+  if(p.location!=="ALL" && !locById(p.location)) return {ok:false, reason:"That location isn't in the warehouse."};
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(p.start||"") || !/^\d{4}-\d{2}-\d{2}$/.test(p.end||"") || p.start>p.end) return {ok:false, reason:"The date range couldn't be worked out. Try naming the day or week."};
+  if(p.start<DATA_START || p.end>DATA_END) return {ok:false, reason:`The warehouse covers ${fmtRange(DATA_START,DATA_END)}. ${fmtRange(p.start,p.end)} is outside it.`};
+  if(!["none","location"].includes(p.group_by)) p.group_by="none";
+  if(!["none","prior_period","same_day_last_week"].includes(p.compare)) p.compare="none";
+  return {ok:true};
+}
+function compareRange(p){
+  if(!p.compare || p.compare==="none") return null;
+  if(p.compare==="same_day_last_week") return {start:addDays(p.start,-7), end:addDays(p.end,-7)};
+  const n = daysBetween(p.start,p.end);
+  return {start:addDays(p.start,-n), end:addDays(p.start,-1)};
+}
+function runMetric(p, start, end){ const sql=buildSQL(p.metric, p.location, start, end, p.group_by); return {sql, rows:query(sql)}; }
+function evaluate(p){
+  const checks = integrity(p.metric, p.location, p.start, p.end);
+  if(isBlocked(checks)) return {status:"held", checks};
+  const main = runMetric(p, p.start, p.end);
+  let cmp = null;
+  const cr = compareRange(p);
+  if(cr){
+    if(cr.start < DATA_START) cmp = {...cr, unavailable:"the comparison period is before the data starts"};
+    else { const cc = integrity(p.metric, p.location, cr.start, cr.end); cmp = isBlocked(cc) ? {...cr, unavailable:"the comparison period has incomplete data"} : {...cr, ...runMetric(p, cr.start, cr.end)}; }
+  }
+  return {status:"ok", checks, main, cmp};
+}
+
+/* ================= Rules router (offline) ================= */
+const NUMW = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8};
+function parseDates(s){
+  const yest = addDays(TODAY,-1);
+  if(/\byesterday\b/.test(s)) return {start:yest,end:yest};
+  let m = s.match(/\b(?:last|on)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/) || s.match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/);
+  if(m){ const w = WD.findIndex(x=>x.toLowerCase()===m[1]); let d=yest; while(dow(d)!==w) d=addDays(d,-1); return {start:d,end:d}; }
+  if(/\blast weekend\b/.test(s)){ let d=yest; while(dow(d)!==0) d=addDays(d,-1); return {start:addDays(d,-1), end:d}; }
+  if(/\blast week\b|\bprevious week\b/.test(s)){ let d=yest; while(dow(d)!==0) d=addDays(d,-1); return {start:addDays(d,-6), end:d}; }
+  m = s.match(/\b(?:last|past)\s+(\d+|one|two|three|four|five|six|seven|eight)\s+(day|days|week|weeks)\b/);
+  if(m){ const n = NUMW[m[1]] || parseInt(m[1],10); const len = m[2].startsWith("week") ? n*7 : n; return {start:addDays(yest,-(len-1)), end:yest}; }
+  if(/\blast month\b/.test(s)){ const t=new Date(ts(TODAY)); return {start:iso(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()-1,1)), end:iso(Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),0))}; }
+  if(/\bthis month\b/.test(s)){ const t=new Date(ts(TODAY)); return {start:iso(Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),1)), end:yest}; }
+  for(let i=0;i<12;i++){
+    const full = MON[i].toLowerCase(), ab = full.slice(0,3);
+    const re = i===4 ? /\bmay\s+(\d{1,2})\b/ : new RegExp(`\\b(?:${full}|${ab})\\b\\.?(?:\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b)?`);
+    m = s.match(re);
+    if(m){ if(m[1]) return {start:iso(Date.UTC(2026,i,+m[1])), end:iso(Date.UTC(2026,i,+m[1]))}; return {start:iso(Date.UTC(2026,i,1)), end:iso(Date.UTC(2026,i+1,0))}; }
+  }
+  let d=yest; while(dow(d)!==0) d=addDays(d,-1);
+  return {start:addDays(d,-6), end:d, assumed:true};
+}
+function rulesRoute(q){
+  const s = q.toLowerCase();
+  if(/\bwhy\b|\bcaus|\breason/.test(s)) return {refuse:true, reason:"Expo reports certified numbers. It doesn't explain causes; that needs an analyst looking at the full picture."};
+  if(/\bwill\b|\bforecast|\bpredict|\bnext (week|weekend|month)|\btomorrow\b/.test(s)) return {refuse:true, reason:"Forecasts aren't certified yet, so Expo won't guess at future numbers."};
+  if(/\bservers?\b|\bwine\b|\bdish(es)?\b|\bmenu items?\b|\bitems?\b|\btips?\b|\bbartenders?\b/.test(s)) return {refuse:true, reason:"Item-level and staff-level data isn't in the certified set yet."};
+  const tests = [["splh",/sales per labou?r hour|\bsplh\b/],["revpash",/revpash|revenue per available seat/],["check_average",/average check|average check|avg check|spend per (guest|cover)/],
+    ["labor_pct",/labou?r/],["no_show_rate",/no[- ]?shows?/],["guest_score",/guest score|survey|satisfaction|rating/],["covers",/\bcovers\b|guests served|how many guests/],["net_sales",/\bsales\b|\brevenue\b/]];
+  const hit = tests.find(([,re])=>re.test(s));
+  if(!hit) return {refuse:true, reason:"That isn't one of the certified metrics."};
+  const loc = LOCS.find(l=>l.keys.some(k=>s.includes(k)));
+  const group = /\bby (location|restaurant)|each (location|restaurant)|per (location|restaurant)|which (location|restaurant)/.test(s);
+  const dr = parseDates(s);
+  let compare = "none";
+  if(/\bvs\.?\b|versus|compar|\bbefore\b|week over week|\bwow\b/.test(s)) compare = dr.start===dr.end ? "same_day_last_week" : "prior_period";
+  return {refuse:false, metric:hit[0], location:loc?loc.id:"ALL", group_by:group?"location":"none", start:dr.start, end:dr.end, compare, assumed_dates:!!dr.assumed};
+}
+
+/* ================= Claude: shared context ================= */
+let sampleFn = null, toolsOK = false;
+function context(){
+  const cal = dateList(addDays(TODAY,-21), addDays(TODAY,-1)).map(d=>`${d} ${WD[dow(d)]}`).join("\n");
+  const mets = Object.entries(METRICS).map(([k,m])=>`- ${k}: ${m.name}. ${m.def}`).join("\n");
+  const locs = LOCS.map(l=>`- ${l.id}: ${l.name}`).join("\n");
+  return `Today is Monday 2026-10-26. Data covers 2026-08-31 through 2026-10-25.
+Recent calendar:
+${cal}
+Date rules: weeks run Monday to Sunday. "last week" = 2026-10-19 to 2026-10-25; the week before it = 2026-10-12 to 2026-10-18. "yesterday" = 2026-10-25. "last <weekday>" = the most recent such day before today. "last weekend" = 2026-10-24 to 2026-10-25. "last N days" ends 2026-10-25. "last month" = 2026-09-01 to 2026-09-30. A month name means that whole month of 2026. Keep dates the question asks for even if outside the data; the system checks coverage.
+
+Certified metrics:
+${mets}
+
+Locations ("ALL" means every location combined):
+${locs}`;
+}
+function routerPrompt(q){
+  return `You are the router for Expo, an analytics assistant for a restaurant group. You never compute numbers or write SQL. You choose ONE certified metric and its parameters, or refuse.
+
+${context()}
+
+If the question gives no date, use last week and set assumed_dates true.
+Set group_by to "location" only when the question asks to break down or compare locations.
+Set compare to "same_day_last_week" for a single day compared with the week before, "prior_period" for a range compared with the period right before it, otherwise "none".
+Refuse (refuse true, one-sentence reason for a restaurant manager) when the question asks why something happened, asks for a forecast, asks about servers, staff, menu items, wine, tips or any measure not in the list, or asks for more than one metric.
+
+Reply with only this JSON object:
+{"refuse":false,"reason":"","metric":"covers","location":"LRK","group_by":"none","start":"2026-10-23","end":"2026-10-23","compare":"none","assumed_dates":false}
+
+Question: ${q}`;
+}
+
+/* ================= Grounding check ================= */
+function parseNum(raw){
+  const clean = raw.replace(/[$,+\-−\s]|pts?|%/g,"");
+  const dec = (clean.split(".")[1]||"").length;
+  return {num:parseFloat(clean), dec, unit:/%|pt/.test(raw)?"pct":(raw.includes("$")?"money":"plain")};
+}
+function verifyText(text, allowed){
+  let t = text.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}(st|nd|rd|th)?(,\s*\d{4})?/g, m=>" ".repeat(m.length))
+               .replace(/\b20\d\d-\d\d-\d\d\b/g, m=>" ".repeat(m.length)).replace(/\b20\d\d\b/g, m=>" ".repeat(m.length));
+  const re = /[+\-−]?\$?\d[\d,]*(?:\.\d+)?(?:\s?(?:%|pts?\b))?/g;
+  const tokens=[]; let m;
+  while((m = re.exec(t))){
+    const raw = m[0].trim(); if(!/\d/.test(raw)) continue;
+    const start = m.index + (m[0].length - m[0].trimStart().length);
+    const p = parseNum(raw);
+    let ok = allowed.some(a => p.dec<=a.dec && Math.abs(Math.round(a.num*10**p.dec)/10**p.dec - p.num) < 1e-9);
+    if(!ok && p.unit==="plain" && p.dec===0 && p.num<=10) ok = true; // small counts like "3 locations"
+    tokens.push({start, end:start+raw.length, raw, ok});
+  }
+  return {tokens, total:tokens.length, bad:tokens.filter(x=>!x.ok).length};
+}
+function allowedFrom(displays){ return displays.filter(Boolean).map(d=>parseNum(String(d))).filter(p=>!isNaN(p.num)); }
+const esc = s => String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function highlight(text, v){
+  let html="", i=0;
+  for(const tk of v.tokens){ html += esc(text.slice(i,tk.start)) + `<mark class="${tk.ok?"ok":"bad"}" title="${tk.ok?"Matches a certified result":"Doesn't match any certified result"}">${esc(text.slice(tk.start,tk.end))}</mark>`; i=tk.end; }
+  return html + esc(text.slice(i));
+}
+function proseHTML(html){
+  const lines = html.split("\n").map(l=>l.trim()).filter(Boolean);
+  let out="", inList=false;
+  for(const l of lines){
+    const b = /^[-•*]\s+/.test(l);
+    if(b && !inList){ out+="<ul>"; inList=true; }
+    if(!b && inList){ out+="</ul>"; inList=false; }
+    out += b ? `<li>${l.replace(/^[-•*]\s+/,"")}</li>` : `<p>${l.replace(/^#+\s*/,"").replace(/\*\*/g,"")}</p>`;
+  }
+  return out + (inList?"</ul>":"");
+}
+
+/* ================= Chart: 8-week trend ================= */
+const WEEKS = Array.from({length:8}, (_,i)=>({start:addDays(DATA_START,i*7), end:addDays(DATA_START,i*7+6)}));
+function trendHTML(metric, loc, grouped, hiStart, hiEnd){
+  const M = METRICS[metric];
+  const series = (grouped || loc==="ALL" && grouped) ? LOCS.map(L=>({id:L.id, name:L.name, color:L.color})) : [{id:loc, name:loc==="ALL"?"All locations":locById(loc).name, color:"--s1"}];
+  for(const s of series){
+    s.pts = WEEKS.map(w=>{ const p={metric, location:s.id, group_by:"none", start:w.start, end:w.end}; const ck=integrity(metric, s.id, w.start, w.end); if(isBlocked(ck)) return {w, v:null, held:true}; return {w, v:runMetric(p,w.start,w.end).rows[0]?.value ?? null}; });
+  }
+  const vals = series.flatMap(s=>s.pts.map(p=>p.v)).filter(v=>v!=null);
+  if(!vals.length) return "";
+  let lo=Math.min(...vals), hi=Math.max(...vals); const pad=(hi-lo||Math.abs(hi)||1)*0.12; lo-=pad; hi+=pad;
+  const W=620, H=190, ml=58, mr=grouped?104:20, mt=14, mb=30, iw=W-ml-mr, ih=H-mt-mb;
+  const x = i => ml + i*(iw/(WEEKS.length-1)), y = v => mt + ih - (v-lo)/(hi-lo)*ih;
+  let g = "";
+  WEEKS.forEach((w,i)=>{ if(w.end>=hiStart && w.start<=hiEnd){ const x0 = x(i)-iw/(WEEKS.length-1)/2, x1 = x(i)+iw/(WEEKS.length-1)/2; g += `<rect x="${Math.max(ml-6,x0)}" y="${mt}" width="${Math.min(W-mr+6,x1)-Math.max(ml-6,x0)}" height="${ih}" fill="var(--heat-soft)"/>`; }});
+  for(let k=0;k<=3;k++){ const v = lo + (hi-lo)*k/3, yy = y(v); g += `<line x1="${ml}" x2="${W-mr}" y1="${yy}" y2="${yy}" stroke="var(--grid)" stroke-width="1"/><text x="${ml-8}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="IBM Plex Mono, monospace">${esc(fmtCompact(v,M.fmt))}</text>`; }
+  WEEKS.forEach((w,i)=>{ if(i%2===0 || WEEKS.length<=6) g += `<text x="${x(i)}" y="${H-10}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="IBM Plex Sans, sans-serif">${esc(fmtShort(w.start))}</text>`; });
+  for(const s of series){
+    let d="", pen=false;
+    s.pts.forEach((p,i)=>{ if(p.v==null){ pen=false; return; } d += (pen?"L":"M")+x(i).toFixed(1)+" "+y(p.v).toFixed(1)+" "; pen=true; });
+    g += `<path d="${d}" fill="none" stroke="var(${s.color})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    s.pts.forEach((p,i)=>{
+      if(p.v==null){ if(p.held) g += `<g><title>Week of ${esc(fmtShort(p.w.start))}: held, data incomplete</title><circle cx="${x(i)}" cy="${mt+ih-6}" r="4" fill="var(--surface)" stroke="var(--warn)" stroke-width="2"/><text x="${x(i)}" y="${mt+ih-14}" text-anchor="middle" font-size="10" fill="var(--muted)">held</text></g>`; return; }
+      g += `<g><title>${esc(s.name)}, week of ${esc(fmtShort(p.w.start))}: ${esc(fmtVal(p.v,M.fmt))}</title><circle cx="${x(i)}" cy="${y(p.v)}" r="9" fill="transparent"/><circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="var(${s.color})" stroke="var(--surface)" stroke-width="2"/></g>`;
+    });
+    const lastI = s.pts.map(p=>p.v!=null).lastIndexOf(true);
+    if(grouped && lastI>=0) g += `<text x="${x(lastI)+10}" y="${y(s.pts[lastI].v)+4}" font-size="11.5" fill="var(--ink)" font-family="IBM Plex Sans, sans-serif">${esc(locById(s.id).name.split(" ")[0])}</text>`;
+    else if(lastI>=0) g += `<text x="${x(lastI)}" y="${y(s.pts[lastI].v)-10}" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)" font-family="IBM Plex Mono, monospace">${esc(fmtVal(s.pts[lastI].v,M.fmt))}</text>`;
+  }
+  const legend = grouped ? `<div class="legend">${series.map(s=>`<span><i style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join("")}</div>` : "";
+  return `<div class="chart"><div class="label">${esc(M.name)} · weekly, last 8 weeks · shaded = asked period</div>${legend}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(M.name)} by week, ${esc(series.map(s=>s.name).join(", "))}">${g}</svg></div>`;
+}
+
+/* ================= Rendering helpers ================= */
+const out = document.getElementById("out");
+function locText(p){ return p.location==="ALL" ? (p.group_by==="location" ? "by location" : "across all locations") : "at "+locById(p.location).name; }
+function deltaHTML(cur, prev, M){
+  const c = changeOf(cur, prev, M); if(!c) return "";
+  const good = M.higher ? c.d>0 : c.d<0, cls = Math.abs(c.d)<0.05 ? "flat" : (good?"up":"down");
+  return `<span class="delta ${cls}">${c.text.replace("-","−")}</span>`;
+}
+function checksHTML(checks){
+  return `<ul class="checks">${checks.map(c=>{ const bad = c.missing.length||c.dups.length; return `<li><span class="dot ${bad?"warn":"ok"}"></span><span><b>${SOURCES[c.src].label}</b> · ${c.found} of ${c.expected} location-days present${c.dups.length?` · ${c.dups.length} with duplicate rows`:" · no duplicates"} · loaded ${SOURCES[c.src].loaded}</span></li>`; }).join("")}</ul>`;
+}
+const head = (q, stamp, cls, sub) => `<div class="ticket-head"><div class="ticket-q">${sub?`<small>${esc(sub)}</small>`:""}“${esc(q)}”</div><div class="stamp ${cls}">${stamp}</div></div>`;
+function narrative(p, r){
+  const M = METRICS[p.metric];
+  if(p.group_by==="location"){
+    const rows = r.main.rows; if(!rows.length) return "";
+    const best = M.higher ? rows[0] : rows[rows.length-1], worst = M.higher ? rows[rows.length-1] : rows[0];
+    return `${M.name} for ${fmtRange(p.start,p.end)}: ${best.location} was strongest at ${fmtVal(best.value,M.fmt)}, and ${worst.location} was lowest at ${fmtVal(worst.value,M.fmt)}.`;
+  }
+  const cur = r.main.rows[0]?.value;
+  let s = `${M.name} ${locText(p)} for ${fmtRange(p.start,p.end)} was ${fmtVal(cur,M.fmt)}`;
+  if(r.cmp && !r.cmp.unavailable){
+    const prev = r.cmp.rows[0]?.value, c = changeOf(cur, prev, M);
+    if(c) s += Math.abs(c.d)<0.05 ? `, flat against ${fmtVal(prev,M.fmt)} on ${fmtRange(r.cmp.start,r.cmp.end)}` : `, ${c.d>0?"up from":"down from"} ${fmtVal(prev,M.fmt)} on ${fmtRange(r.cmp.start,r.cmp.end)} (${c.text.replace("-","−")})`;
+  }
+  return s + ".";
+}
+
+/* ================= Single-metric answer (router / offline) ================= */
+async function singleAnswer(q, useClaude){
+  let plan, routerUsed = useClaude ? "claude" : "rules", routerErr = null;
+  if(useClaude && sampleFn){
+    try { plan = await sampleFn.json(routerPrompt(q), {modelTier:"quick"}); }
+    catch(e){ routerErr = e && e.code || "error"; routerUsed = "rules"; plan = rulesRoute(q); }
+  } else plan = rulesRoute(q);
+  const v = validatePlan(plan);
+  if(!v.ok) return {type:"refuse", q, plan, routerUsed, routerErr, reason:v.reason};
+  const r = evaluate(plan);
+  if(r.status==="held") return {type:"blocked", q, plan, routerUsed, routerErr, checks:r.checks};
+  return {type:"answer", q, plan, routerUsed, routerErr, ...r};
+}
+function routerLine(r){
+  const who = r.routerUsed==="claude" ? "Claude chose the plan" : "Rules router chose the plan";
+  return `<details><summary>${who}${r.routerErr?` (Claude unavailable: ${esc(r.routerErr)}; used rules)`:""}</summary><pre>${esc(JSON.stringify(r.plan,null,2))}</pre></details>`;
+}
+const SUGGEST = ["Net sales last week","Average check by location last month","Covers at Ember Street Grill yesterday"];
+function renderSingle(r){
+  const sub = r.routerUsed==="claude" ? "Single metric · Claude router" : "Single metric · offline rules";
+  if(r.type==="refuse"){
+    out.innerHTML = `<article class="ticket">${head(r.q,"Not on the menu","no",sub)}<div class="ticket-body">
+      <div class="callout no"><b>Expo can't answer that reliably.</b><br>${esc(r.reason)}</div>
+      <div><div class="label" style="margin-bottom:6px">It can answer these</div><div class="chips">${SUGGEST.map(x=>`<button class="chip" type="button" data-q="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>
+      ${routerLine(r)}</div></article>`; return;
+  }
+  const p = r.plan, M = METRICS[p.metric];
+  if(r.type==="blocked"){
+    out.innerHTML = `<article class="ticket">${head(r.q,"Held","held",sub)}<div class="ticket-body">
+      <div class="callout held"><b>Holding this answer: the data isn't right yet.</b><br>${esc(heldReason(r.checks))} Showing ${esc(M.name)} now would give a wrong number, so Expo waits for the fix instead of guessing.</div>
+      <div><div class="label" style="margin-bottom:6px">Data checks</div>${checksHTML(r.checks)}</div>
+      ${routerLine(r)}</div></article>`; return;
+  }
+  const grouped = p.group_by==="location";
+  const cur = grouped ? null : r.main.rows[0]?.value;
+  const prev = r.cmp && !r.cmp.unavailable ? r.cmp.rows[0]?.value : null;
+  const valueBlock = grouped
+    ? `<div class="tablewrap"><table><thead><tr><th>Location</th><th class="num">${esc(M.name)}</th></tr></thead><tbody>${r.main.rows.map(x=>`<tr><td>${esc(x.location)}</td><td class="num">${fmtVal(x.value,M.fmt)}</td></tr>`).join("")}</tbody></table></div>`
+    : `<div><div class="label">${esc(M.name)} · ${esc(locText(p))}</div><div class="big">${fmtVal(cur,M.fmt)}${M.fmt==="score"?"<small>/ 5</small>":""}</div><div style="margin-top:6px">${deltaHTML(cur,prev,M)}</div></div>`;
+  out.innerHTML = `<article class="ticket">${head(r.q,"Checked","ok",sub)}<div class="ticket-body">
+    ${valueBlock}
+    <p class="narr">${esc(narrative(p,r))}</p>
+    ${p.assumed_dates?`<p class="note">No date was given, so Expo used last week (${esc(fmtRange(p.start,p.end))}).</p>`:""}
+    ${r.cmp && r.cmp.unavailable?`<p class="note">No comparison: ${esc(r.cmp.unavailable)}.</p>`:""}
+    ${trendHTML(p.metric, p.location, grouped, p.start, p.end)}
+    <div class="grid2">
+      <div class="kv"><div class="label">Certified definition</div><div class="v">${esc(M.def)}</div></div>
+      <div class="kv"><div class="label">Period</div><div class="v">${esc(fmtRange(p.start,p.end))}${r.cmp && !r.cmp.unavailable?`<br>vs ${esc(fmtRange(r.cmp.start,r.cmp.end))}`:""}</div></div>
+    </div>
+    <div><div class="label" style="margin-bottom:6px">Data checks</div>${checksHTML(r.checks)}</div>
+    <details><summary>SQL that produced this number</summary><pre>${esc(r.main.sql)}</pre></details>
+    ${routerLine(r)}
+  </div></article>`;
+}
+
+/* ================= Agent (Claude + tools) ================= */
+function agentPrompt(q){
+  return `You are Expo, an analytics agent for a restaurant group. Managers ask questions; you answer them using ONLY the tools below. You never write SQL and never produce a number yourself.
+
+${context()}
+
+How to work:
+- Call get_metric once per number you need. Use group_by "location" to compare locations. Use compare "prior_period" for a range against the period right before it, or "same_day_last_week" for a single day.
+- Every number in your answer must be copied exactly as a tool returned it (the value, compare_value or change fields). Never calculate, round, add, average or estimate. If you need a figure you don't have, call the tool again.
+- If a tool returns status "held" or "refused", say so plainly in your answer and give the reason. Never replace a held number with an estimate.
+- If the question asks why something happened, asks for a forecast, or asks about staff, servers, menu items, wine or tips, don't call any tools: reply in one sentence that Expo only reports certified metrics and name two it can answer.
+- Write dates like "Oct 19", never as numbers like 10/19.
+- Write nothing before your tool calls. Your final answer is 2 to 4 plain sentences for a general manager. No headings, no bullet points, no markdown.
+
+Question: ${q}`;
+}
+function toolGetMetric(input, st){
+  const p = {metric:String(input.metric||""), location:String(input.location||"ALL").toUpperCase(), group_by:input.group_by==="location"?"location":"none", start:String(input.start||""), end:String(input.end||""), compare:String(input.compare||"none")};
+  const v = validatePlan(p);
+  let result, rec = {input:p};
+  if(!v.ok){ result = {status:"refused", reason:v.reason}; }
+  else {
+    const r = evaluate(p); rec.checks = r.checks;
+    if(r.status==="held"){ result = {status:"held", reason:heldReason(r.checks)}; }
+    else {
+      const M = METRICS[p.metric]; rec.sql = r.main.sql;
+      result = {status:"ok", metric:M.name, location:p.location==="ALL"?"All locations":locById(p.location).name, period:fmtRange(p.start,p.end)};
+      if(p.group_by==="location"){
+        result.rows = r.main.rows.map(row=>{
+          const o = {location:row.location, value:fmtVal(row.value,M.fmt)};
+          if(r.cmp && !r.cmp.unavailable){ const id = LOCS.find(l=>l.name===row.location).id; const pr = runMetric({...p, location:id, group_by:"none"}, r.cmp.start, r.cmp.end).rows[0]?.value; o.compare_value = fmtVal(pr,M.fmt); const c = changeOf(row.value, pr, M); if(c) o.change = c.text; }
+          st.allowed.push(o.value, o.compare_value, o.change); return o;
+        });
+      } else {
+        const cur = r.main.rows[0]?.value; result.value = fmtVal(cur,M.fmt); st.allowed.push(result.value);
+        if(r.cmp && !r.cmp.unavailable){ const pr = r.cmp.rows[0]?.value; result.compare_period = fmtRange(r.cmp.start,r.cmp.end); result.compare_value = fmtVal(pr,M.fmt); const c = changeOf(cur,pr,M); if(c) result.change = c.text; st.allowed.push(result.compare_value, result.change); }
+        else if(r.cmp) result.compare_note = "No comparison: "+r.cmp.unavailable+".";
+      }
+      if(r.cmp && !r.cmp.unavailable && p.group_by==="location") result.compare_period = fmtRange(r.cmp.start,r.cmp.end);
+    }
+  }
+  rec.result = result; st.trace.push(rec); st.cut = st.text.length; st.onStep();
+  return result;
+}
+function toolFreshness(st){
+  const res = Object.values(SOURCES).map(S=>{
+    const late = query(`SELECT location_id, MAX(biz_date) AS latest FROM ${S.table} GROUP BY location_id`).filter(r=>r.latest<DATA_END).map(r=>`${locById(r.location_id).name} only through ${fmtShort(r.latest)}`);
+    const d = query(`SELECT location_id, biz_date FROM ${S.table} GROUP BY ${S.keys} HAVING COUNT(*)>1`);
+    const dups = [...new Set(d.map(r=>`${locById(r.location_id).name} on ${fmtShort(r.biz_date)}`))];
+    return {feed:S.label, loaded:S.loaded, late, duplicates:dups};
+  });
+  st.trace.push({input:{tool:"check_data_freshness"}, result:{feeds:res}, fresh:true}); st.cut = st.text.length; st.onStep();
+  return {feeds:res};
+}
+function traceHTML(trace){
+  if(!trace.length) return `<p class="note">No tools called.</p>`;
+  return `<ol class="trace">${trace.map((t,i)=>{
+    if(t.fresh) return `<li><div class="call"><b>check_data_freshness</b>()</div><div class="res"><span class="dot ${t.result.feeds.some(f=>f.late.length||f.duplicates.length)?"warn":"ok"}"></span>${esc(t.result.feeds.map(f=>`${f.feed}: ${f.late.length||f.duplicates.length?[...f.late,...f.duplicates.map(x=>"duplicates "+x)].join(", "):"fresh"}`).join(" · "))}</div></li>`;
+    const p=t.input, r=t.result;
+    const args = `metric=${p.metric}, location=${p.location}, ${p.start}${p.end!==p.start?"→"+p.end:""}${p.group_by==="location"?", by location":""}${p.compare&&p.compare!=="none"?", compare="+p.compare:""}`;
+    let res;
+    if(r.status==="ok") res = `<span class="dot ok"></span><span>${r.rows ? esc(r.rows.map(x=>`${x.location.split(" ")[0]} ${x.value}${x.change?` (${x.change})`:""}`).join(" · ")) : esc(`${r.value}${r.compare_value?` vs ${r.compare_value} (${r.change||"n/a"})`:""}`)}</span>`;
+    else res = `<span class="dot ${r.status==="held"?"warn":"bad"}"></span><span>${esc(r.status)}: ${esc(r.reason)}</span>`;
+    return `<li><div class="call">${i+1}. <b>get_metric</b>(${esc(args)})</div><div class="res">${res}</div>${t.sql?`<details><summary>SQL</summary><pre>${esc(t.sql)}</pre></details>`:""}</li>`;
+  }).join("")}</ol>`;
+}
+let agentCtl = null;
+async function agentAnswer(q){
+  const st = {trace:[], allowed:[], text:"", cut:0, onStep:()=>{}};
+  const draw = (stampText, cls, body) => { out.innerHTML = `<article class="ticket">${head(q, stampText, cls, "Agent · Claude with certified tools")}<div class="ticket-body">${body}</div></article>`; };
+  st.onStep = () => draw("Firing","wait", `<div class="row"><span class="thinking">Claude is working: ${st.trace.length} tool call${st.trace.length===1?"":"s"} so far…</span><button class="ghost" type="button" id="stopbtn">Stop</button></div><div><div class="label" style="margin-bottom:6px">Agent trace</div>${traceHTML(st.trace)}</div>`);
+  st.onStep();
+  agentCtl = new AbortController();
+  const tools = [
+    {name:"get_metric", description:"Runs ONE certified metric through the warehouse after validating the request and checking the data is complete and not duplicated. Returns display-ready values to copy exactly, an optional comparison, or status 'held' / 'refused' with a reason.",
+     inputSchema:{type:"object", properties:{metric:{type:"string", enum:Object.keys(METRICS)}, location:{type:"string", enum:["ALL",...LOCS.map(l=>l.id)]}, group_by:{type:"string", enum:["none","location"]}, start:{type:"string", description:"YYYY-MM-DD"}, end:{type:"string", description:"YYYY-MM-DD"}, compare:{type:"string", enum:["none","prior_period","same_day_last_week"]}}, required:["metric","location","start","end"]},
+     execute:(input)=>toolGetMetric(input, st)},
+    {name:"check_data_freshness", description:"Lists each source feed with any locations that are late or have duplicate rows. Use when a result is held or the question is about data quality.", execute:()=>toolFreshness(st)},
+  ];
+  let res;
+  try { res = await sampleFn(agentPrompt(q), {tools, modelTier:"quick", signal:agentCtl.signal, onText:({text})=>{ st.text = text; }}); }
+  catch(e){
+    if(e && e.code==="cancelled"){ draw("Stopped","wait", `<p class="note">Stopped.</p><div><div class="label" style="margin-bottom:6px">Agent trace</div>${traceHTML(st.trace)}</div>`); return; }
+    if(e && ["not_granted","sampling_disabled","tools_unavailable","capability_disabled","not_declared"].includes(e.code)){ disableClaude(e.code); }
+    draw("Error","no", `<div class="callout no">The agent couldn't finish (${esc(e && e.code || "error")}). ${e && e.code==="rate_limited"?"Too many requests just now; try again in a minute.":"Switch to Single metric or Offline mode and ask again."}</div>`); return;
+  }
+  let final = (res.text.slice(st.cut).trim() || res.text.trim());
+  if(st.trace.length){ // drop short narration left over from tool rounds ("Let me check.")
+    const paras = final.split(/\n\s*\n/);
+    while(paras.length>1 && paras[0].length<100 && !/\d/.test(paras[0])) paras.shift();
+    final = paras.join("\n\n");
+  }
+  const v = verifyText(final, allowedFrom(st.allowed));
+  const anyHeld = st.trace.some(t=>t.result && (t.result.status==="held" || t.result.status==="refused"));
+  const noTools = !st.trace.length;
+  const stamp = v.bad ? ["Held","held"] : noTools ? ["Not on the menu","no"] : anyHeld ? ["Checked · partial","held"] : ["Checked","ok"];
+  const ground = v.bad
+    ? `<div class="callout no"><b>Held: ${v.bad} of ${v.total} numbers don't trace to a certified result.</b> Expo won't send an answer with an unverified number. The flagged figure is highlighted.</div>`
+    : v.total ? `<div class="callout ok"><b>Grounding check passed:</b> all ${v.total} numbers in this answer match certified results from the tool calls below.</div>` : "";
+  const firstOk = st.trace.find(t=>t.result && t.result.status==="ok" && !t.fresh);
+  draw(stamp[0], stamp[1], `<div class="prose">${proseHTML(highlight(final, v))}</div>${ground}
+    ${firstOk ? trendHTML(firstOk.input.metric, firstOk.input.location, firstOk.input.group_by==="location", firstOk.input.start, firstOk.input.end) : ""}
+    <div><div class="label" style="margin-bottom:6px">Agent trace · ${st.trace.length} tool call${st.trace.length===1?"":"s"}</div>${traceHTML(st.trace)}</div>`);
+}
+out.addEventListener("click", e=>{
+  if(e.target.id==="stopbtn"){ agentCtl && agentCtl.abort(); return; }
+  const b = e.target.closest(".chip[data-q]"); if(b){ qin.value=b.dataset.q; ask(); }
+});
+
+/* ================= Weekly report ================= */
+const THIS_WK = {start:"2026-10-19", end:"2026-10-25"}, PREV_WK = {start:"2026-10-12", end:"2026-10-18"};
+const REPORT_METRICS = ["net_sales","covers","check_average","labor_pct","guest_score","no_show_rate"];
+function weeklyFacts(){
+  const scopes = [{id:"ALL", name:"All locations"}, ...LOCS.map(l=>({id:l.id, name:l.name}))];
+  const facts = [], allowed = [];
+  for(const s of scopes){
+    const row = {scope:s.name, metrics:{}};
+    for(const m of REPORT_METRICS){
+      const M = METRICS[m], p = {metric:m, location:s.id, group_by:"none", start:THIS_WK.start, end:THIS_WK.end, compare:"prior_period"};
+      const r = evaluate(p);
+      if(r.status==="held"){ row.metrics[M.name] = {status:"held", reason:heldReason(r.checks)}; continue; }
+      const cur = r.main.rows[0]?.value;
+      const o = {value:fmtVal(cur,M.fmt)};
+      if(r.cmp && !r.cmp.unavailable){ const pr=r.cmp.rows[0]?.value; o.prior_week = fmtVal(pr,M.fmt); const c=changeOf(cur,pr,M); if(c) o.change=c.text; }
+      allowed.push(o.value, o.prior_week, o.change);
+      row.metrics[M.name] = o;
+    }
+    facts.push(row);
+  }
+  return {facts, allowed};
+}
+function reportPrompt(facts){
+  return `Write the weekly performance note for a restaurant group's leadership team, covering ${fmtRange(THIS_WK.start,THIS_WK.end)} against the week before (${fmtRange(PREV_WK.start,PREV_WK.end)}).
+
+Rules:
+- Use only numbers that appear in FACTS, copied exactly as written (value, prior_week or change). Do not calculate, round, total or estimate anything.
+- Write dates like "Oct 19", never as numbers.
+- Plain text only: no markdown, no bold, no headings with #.
+- Structure: a one-sentence headline. Then one short paragraph on the group. Then one line per location starting with "- ". Then a line starting "Data notes:" listing any metric with status "held" and its reason, or "none".
+- 130 to 190 words. Write for busy operators: specific, plain, no filler.
+
+FACTS:
+${JSON.stringify(facts, null, 1)}`;
+}
+function templateReport(facts){
+  const g = facts[0].metrics, lines = [];
+  const val = (m,k) => m[k].status==="held" ? "held" : m[k].value;
+  const chg = (m,k) => m[k].status==="held" || !m[k].change ? "" : ` (${m[k].change})`;
+  lines.push(g["Net sales"].status==="held" ? `Group net sales for ${fmtRange(THIS_WK.start,THIS_WK.end)} are held until a data issue is fixed.` : `Group net sales were ${g["Net sales"].value} for ${fmtRange(THIS_WK.start,THIS_WK.end)}, ${g["Net sales"].change} on the week before.`);
+  lines.push(`Across all locations, covers were ${val(g,"Covers")}${chg(g,"Covers")} and average check was ${val(g,"Average check")}${chg(g,"Average check")}. Guest score was ${val(g,"Guest score")} and the no-show rate was ${val(g,"No-show rate")}.`);
+  for(const f of facts.slice(1)){
+    const m = f.metrics;
+    lines.push(`- ${f.scope}: net sales ${val(m,"Net sales")}${chg(m,"Net sales")}, covers ${val(m,"Covers")}, average check ${val(m,"Average check")}, labor ${val(m,"Labor %")}.`);
+  }
+  const held = facts.flatMap(f=>Object.entries(f.metrics).filter(([,v])=>v.status==="held").map(([k,v])=>`${f.scope} ${k}: ${v.reason}`));
+  lines.push(`Data notes: ${held.length ? held.join(" ") : "none."}`);
+  return lines.join("\n");
+}
+let reportState = null;
+function renderReport(){
+  const s = reportState, v = verifyText(s.text, allowedFrom(s.allowed));
+  const stamp = v.bad ? ["Blocked","no"] : ["Checked","ok"];
+  const ground = v.bad
+    ? `<div class="callout no"><b>Blocked: ${v.bad} of ${v.total} numbers don't match any certified result.</b> This report can't go out until the highlighted figure is fixed.</div>`
+    : `<div class="callout ok"><b>Grounding check passed:</b> all ${v.total} numbers in this report match certified results for these two weeks.</div>`;
+  out.innerHTML = `<article class="ticket">${head("Weekly report · "+fmtRange(THIS_WK.start,THIS_WK.end), stamp[0], stamp[1], s.byClaude?"Drafted by Claude · checked by Expo":"Template draft · checked by Expo")}<div class="ticket-body">
+    <div class="prose">${proseHTML(highlight(s.text, v))}</div>${ground}
+    <div class="row"><button class="ghost" type="button" id="tamperbtn">${s.tampered?"Restore the draft":"Tamper test: plant a wrong number"}</button><span>${s.tampered?"One figure was changed by 7% to show what the check catches.":"Shows what happens if a model writes a number that isn't real."}</span></div>
+    <details><summary>Facts the draft was allowed to use</summary><pre>${esc(JSON.stringify(s.facts,null,1))}</pre></details>
+  </div></article>`;
+}
+async function draftReport(){
+  if(busy || !db) return; busy = true; setBusy(true);
+  const {facts, allowed} = weeklyFacts();
+  reportState = {facts, allowed, text:"", byClaude:false, tampered:false, original:""};
+  if(sampleFn){
+    out.innerHTML = `<article class="ticket">${head("Weekly report · "+fmtRange(THIS_WK.start,THIS_WK.end),"Firing","wait","Drafted by Claude")}<div class="ticket-body"><div class="prose" id="stream"><span class="thinking">Claude is drafting from the certified facts…</span></div></div></article>`;
+    try {
+      const r = await sampleFn(reportPrompt(facts), {onText:({text})=>{ const el=document.getElementById("stream"); if(el) el.innerHTML = proseHTML(esc(text)); }});
+      reportState.text = r.text.trim(); reportState.byClaude = true;
+    } catch(e){
+      if(e && ["not_granted","sampling_disabled","not_declared","capability_disabled"].includes(e.code)) disableClaude(e.code);
+      reportState.text = templateReport(facts);
+    }
+  } else reportState.text = templateReport(facts);
+  reportState.original = reportState.text;
+  renderReport(); busy = false; setBusy(false);
+}
+function tamper(){
+  const s = reportState;
+  if(s.tampered){ s.text = s.original; s.tampered = false; renderReport(); return; }
+  const v = verifyText(s.text, allowedFrom(s.allowed));
+  const tk = v.tokens.find(t=>t.ok && /\$/.test(t.raw) && parseNum(t.raw).num>100) || v.tokens.find(t=>t.ok && parseNum(t.raw).num>10);
+  if(!tk) return;
+  const p = parseNum(tk.raw), nv = p.num*1.07;
+  let rep = nv.toLocaleString("en-US",{minimumFractionDigits:p.dec, maximumFractionDigits:p.dec});
+  if(tk.raw.includes("$")) rep = "$"+rep; if(/%/.test(tk.raw)) rep += "%";
+  if(!tk.raw.includes(",")) rep = rep.replace(/,/g,"");
+  s.text = s.text.slice(0,tk.start) + rep + s.text.slice(tk.end); s.tampered = true; renderReport();
+}
+out.addEventListener("click", e=>{ if(e.target.id==="tamperbtn") tamper(); });
+
+/* ================= Mode UI ================= */
+let mode = "offline";
+const mA = document.getElementById("m-agent"), mR = document.getElementById("m-router"), mO = document.getElementById("m-offline"), mnote = document.getElementById("modenote");
+const NOTES = {agent:"Claude plans and calls certified tools; code checks every number.", router:"Claude picks one certified metric; code runs it.", offline:"Keyword and date rules, no AI. Works anywhere."};
+function setMode(m){ mode=m; mA.setAttribute("aria-pressed",m==="agent"); mR.setAttribute("aria-pressed",m==="router"); mO.setAttribute("aria-pressed",m==="offline"); mnote.textContent = NOTES[m]; }
+mA.onclick=()=>setMode("agent"); mR.onclick=()=>setMode("router"); mO.onclick=()=>setMode("offline");
+function disableClaude(code){ sampleFn=null; toolsOK=false; mA.disabled=true; mR.disabled=true; setMode("offline"); mnote.textContent = `Claude isn't available here (${code}), so Offline mode is on.`; }
+(async()=>{
+  try { sampleFn = window.claude && window.claude.use ? await window.claude.use("sample") : null; } catch { sampleFn = null; }
+  if(sampleFn){ const lim = await sampleFn.limits().catch(()=>null); toolsOK = !!(lim && lim.tools); mR.disabled=false; mA.disabled=!toolsOK; setMode(toolsOK?"agent":"router"); if(!toolsOK) mnote.textContent = "Tool calling isn't available in this view; Single metric uses Claude."; }
+  else { setMode("offline"); mnote.textContent = "Claude isn't available in this view, so Offline mode is on."; }
+})();
+
+/* ================= Ask ================= */
+const askbtn = document.getElementById("askbtn"), qin = document.getElementById("q"), reportbtn = document.getElementById("reportbtn");
+let busy = false;
+function setBusy(b){ askbtn.disabled = b; reportbtn.disabled = b; }
+async function ask(){
+  const q = qin.value.trim(); if(!q || busy || !db) return;
+  busy = true; setBusy(true); lastQ = q;
+  try {
+    if(mode==="agent" && sampleFn && toolsOK) await agentAnswer(q);
+    else {
+      out.innerHTML = `<article class="ticket">${head(q,"Firing","wait")}<div class="ticket-body"><span class="thinking">${mode==="router"?"Claude is reading the question…":"Routing…"}</span></div></article>`;
+      renderSingle(await singleAnswer(q, mode==="router"));
+    }
+  } catch(e){ out.innerHTML = `<article class="ticket"><div class="ticket-body"><div class="callout no">Something went wrong running that question: ${esc(e && (e.message||e.code) || e)}</div></div></article>`; }
+  finally { busy = false; setBusy(false); }
+}
+let lastQ = null;
+document.getElementById("askform").addEventListener("submit", e=>{ e.preventDefault(); ask(); });
+reportbtn.onclick = draftReport;
+const CHIPS = [
+  {q:"Which location had the biggest week-over-week drop in covers last week, and how did its labor % move?", agent:true},
+  {q:"How did Larkspur's weekend compare to the weekend before, on sales and average check?", agent:true},
+  {q:"How many covers did Larkspur do last Friday compared to the Friday before?"},
+  {q:"Average check by location last month"},
+  {q:"Labor % at Halyard yesterday"},
+  {q:"Why did sales drop on Tuesday?"},
+];
+document.getElementById("chips").innerHTML = CHIPS.map(c=>`<button class="chip${c.agent?" agentq":""}" type="button" data-q="${esc(c.q)}" ${c.agent?'title="Multi-step: best in Agent mode"':""}>${esc(c.q)}</button>`).join("");
+document.getElementById("chips").addEventListener("click", e=>{ const b=e.target.closest(".chip"); if(b){ qin.value=b.dataset.q; ask(); }});
+
+/* ================= Tabs ================= */
+const TABS = ["how","metrics","golden","data"];
+function showTab(t){ for(const x of TABS){ document.getElementById("t-"+x).setAttribute("aria-selected", x===t); document.getElementById("p-"+x).hidden = x!==t; } }
+for(const x of TABS) document.getElementById("t-"+x).onclick = ()=>showTab(x);
+document.getElementById("p-metrics").innerHTML = `<p class="note">The only numbers Expo will report. Each has one definition and one piece of SQL.</p>` +
+  Object.entries(METRICS).map(([k,m])=>`<div class="metric"><b>${esc(m.name)}</b><code>${k} · ${m.ctes.map(c=>SOURCES[c].label).join(" + ")}</code><span>${esc(m.def)}</span></div>`).join("");
+
+/* ================= Data & checks ================= */
+function renderChecks(){
+  const rows = Object.entries(SOURCES).map(([k,S])=>{
+    const r = query(`SELECT location_id, MAX(biz_date) AS latest, COUNT(*) AS n FROM ${S.table} GROUP BY location_id`);
+    const late = r.filter(x=>x.latest<DATA_END);
+    const dups = query(`SELECT location_id, biz_date FROM ${S.table} GROUP BY ${S.keys} HAVING COUNT(*)>1`);
+    const wh = query(`SELECT location_id, biz_date, SUM(${S.measure}) AS v FROM ${S.table} GROUP BY location_id, biz_date`);
+    const srcT = {}; for(const x of S.src()){ const kk=x.location_id+"|"+x.biz_date; srcT[kk]=(srcT[kk]||0)+x[S.measure]; }
+    const mism = wh.filter(x=>Math.abs((srcT[x.location_id+"|"+x.biz_date]??0) - x.v) > 0.01);
+    return {S, total:r.reduce((a,b)=>a+b.n,0), late, dups:[...new Set(dups.map(d=>locById(d.location_id).name+", "+fmtShort(d.biz_date)))], mism};
+  });
+  const cell = (bad, okText, badText) => `<span class="dot ${bad?"warn":"ok"}"></span> ${bad?badText:okText}`;
+  document.getElementById("checksout").innerHTML = `<div class="label" style="margin-bottom:6px">Checks after each load</div>
+  <div class="tablewrap"><table class="mini"><thead><tr><th>Feed</th><th class="num">Rows</th><th>Fresh</th><th>Duplicates</th><th>Tie-out to source</th></tr></thead><tbody>
+  ${rows.map(x=>`<tr><td><b>${esc(x.S.label)}</b><br><span class="note">${esc(x.S.table)}</span></td><td class="num">${x.total.toLocaleString("en-US")}</td>
+    <td>${cell(x.late.length,"Through "+esc(fmtShort(DATA_END)), x.late.map(l=>esc(locById(l.location_id).name.split(" ")[0])+" through "+esc(fmtShort(l.latest))).join("; "))}</td>
+    <td>${cell(x.dups.length,"None", esc(x.dups.join("; ")))}</td>
+    <td>${cell(x.mism.length,`Matches (${esc(x.S.measure)})`, x.mism.map(m=>esc(locById(m.location_id).name.split(" ")[0])+" "+esc(fmtShort(m.biz_date))+": warehouse "+(m.v).toLocaleString("en-US",{maximumFractionDigits:0})+" vs source "+(srcT_of(x.S,m)).toLocaleString("en-US",{maximumFractionDigits:0})).join("; "))}</td></tr>`).join("")}
+  </tbody></table></div><p class="note">Tie-out compares each location-day total in the warehouse with the control total the source system reports.</p>`;
+}
+function srcT_of(S, m){ return S.src().filter(x=>x.location_id===m.location_id && x.biz_date===m.biz_date).reduce((a,x)=>a+x[S.measure],0); }
+const brT = document.getElementById("br-table"), brL = document.getElementById("br-loc");
+brT.innerHTML = ["locations",...Object.values(SOURCES).map(s=>s.table)].map(t=>`<option value="${t}" ${t==="pos_daily"?"selected":""}>${t}</option>`).join("");
+brL.innerHTML = `<option value="ALL">All locations</option>` + LOCS.map(l=>`<option value="${l.id}">${esc(l.name)}</option>`).join("");
+function renderBrowse(){
+  const t = brT.value, l = brL.value;
+  const where = t==="locations" ? (l==="ALL"?"":` WHERE location_id='${l}'`) : (l==="ALL"?"":` WHERE location_id='${l}'`);
+  const order = t==="locations" ? "" : " ORDER BY biz_date DESC, location_id";
+  const rows = query(`SELECT * FROM ${t}${where}${order} LIMIT 60`);
+  const n = query(`SELECT COUNT(*) AS n FROM ${t}${where}`)[0].n;
+  if(!rows.length){ document.getElementById("browseout").innerHTML = `<p class="note">No rows.</p>`; return; }
+  const cols = Object.keys(rows[0]);
+  document.getElementById("browseout").innerHTML = `<table class="mini"><thead><tr>${cols.map(c=>`<th${typeof rows[0][c]==="number"?' class="num"':""}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>typeof r[c]==="number"?`<td class="num">${r[c]}</td>`:`<td>${esc(r[c])}</td>`).join("")}</tr>`).join("")}</tbody></table><p class="note" style="margin-top:6px">Showing ${rows.length} of ${n.toLocaleString("en-US")} rows, newest first.</p>`;
+}
+brT.onchange = renderBrowse; brL.onchange = renderBrowse;
+async function onScenario(){
+  SCEN.late = document.getElementById("sc-late").checked; SCEN.dup = document.getElementById("sc-dup").checked;
+  await buildDB(); renderChecks(); renderBrowse(); document.getElementById("goldenout").innerHTML = ""; document.getElementById("goldennote").textContent = "";
+}
+document.getElementById("sc-late").onchange = onScenario; document.getElementById("sc-dup").onchange = onScenario;
+
+/* ================= Golden set ================= */
+const WK = ["2026-10-19","2026-10-25"];
+const GOLDEN = [
+  {q:"What were net sales last week?", exp:{type:"answer", metric:"net_sales", location:"ALL", group_by:"none", start:WK[0], end:WK[1]}},
+  {q:"How many covers did Larkspur do last Friday?", exp:{type:"answer", metric:"covers", location:"LRK", group_by:"none", start:"2026-10-23", end:"2026-10-23"}},
+  {q:"What was average check at Halyard in September?", exp:{type:"answer", metric:"check_average", location:"HAL", group_by:"none", start:"2026-09-01", end:"2026-09-30"}},
+  {q:"Labor percent at Ember Street Grill last week", exp:{type:"answer", metric:"labor_pct", location:"EMB", group_by:"none", start:WK[0], end:WK[1]}},
+  {q:"RevPASH by location last week", exp:{type:"answer", metric:"revpash", location:"ALL", group_by:"location", start:WK[0], end:WK[1]}},
+  {q:"No-show rate over the last 30 days", exp:{type:"answer", metric:"no_show_rate", location:"ALL", group_by:"none", start:"2026-09-26", end:"2026-10-25"}},
+  {q:"Guest score at Larkspur last week", exp:{type:"answer", metric:"guest_score", location:"LRK", group_by:"none", start:WK[0], end:WK[1]}},
+  {q:"Sales per labor hour at Larkspur yesterday", exp:{type:"answer", metric:"splh", location:"LRK", group_by:"none", start:"2026-10-25", end:"2026-10-25"}},
+  {q:"Covers at Ember Street Grill last Saturday vs the Saturday before", exp:{type:"answer", metric:"covers", location:"EMB", group_by:"none", start:"2026-10-24", end:"2026-10-24", compare:"same_day_last_week"}},
+  {q:"Net sales at Halyard on October 9", exp:{type:"answer", metric:"net_sales", location:"HAL", group_by:"none", start:"2026-10-09", end:"2026-10-09"}},
+  {q:"Average check by location last month", exp:{type:"answer", metric:"check_average", location:"ALL", group_by:"location", start:"2026-09-01", end:"2026-09-30"}},
+  {q:"Labor % at Halyard yesterday", exp:{type:"answer", metric:"labor_pct", location:"HAL", group_by:"none", start:"2026-10-25", end:"2026-10-25"}},
+  {q:"Why did sales drop on Tuesday?", exp:{type:"refuse"}},
+  {q:"What will covers be next weekend?", exp:{type:"refuse"}},
+  {q:"Which server sold the most wine?", exp:{type:"refuse"}},
+  {q:"What were net sales in July?", exp:{type:"refuse"}},
+];
+function expectedFor(g){
+  const e = {...g.exp}; if(e.type!=="answer") return e;
+  const ids = e.location==="ALL" ? LOCS.map(l=>l.id) : [e.location], C = METRICS[e.metric].ctes, inR = d => e.start<=d && e.end>=d;
+  if(SCEN.late && C.includes("lab") && ids.includes(LATE.loc) && inR(LATE.date)) return {type:"blocked"};
+  if(SCEN.dup && C.includes("pos") && ids.includes(DUP.loc) && inR(DUP.date)) return {type:"blocked"};
+  return e;
+}
+function independent(metric, ids, start, end){
+  const inR = r => r.biz_date>=start && r.biz_date<=end && ids.includes(r.location_id);
+  const LAB = currentLAB();
+  const sum = (arr,k) => arr.filter(inR).reduce((a,r)=>a+r[k],0);
+  switch(metric){
+    case "net_sales": return r2(sum(POS,"net_sales"));
+    case "covers": return sum(POS,"covers");
+    case "check_average": return r2(sum(POS,"net_sales")/sum(POS,"covers"));
+    case "labor_pct": return Math.round(1000*sum(LAB,"labor_cost")/sum(POS,"net_sales"))/10;
+    case "splh": return r2(sum(POS,"net_sales")/sum(LAB,"labor_hours"));
+    case "revpash": { let sh=0; for(const id of ids){ const L=locById(id); sh+=L.seats*L.hours*new Set(POS.filter(r=>inR(r)&&r.location_id===id).map(r=>r.biz_date)).size; } return r2(sum(POS,"net_sales")/sh); }
+    case "no_show_rate": return Math.round(1000*sum(RES,"no_shows")/sum(RES,"booked_covers"))/10;
+    case "guest_score": { const f=SRV.filter(inR); return r2(f.reduce((a,r)=>a+r.responses*r.avg_score,0)/f.reduce((a,r)=>a+r.responses,0)); }
+  }
+}
+function grade(e, r){
+  if(e.type!=="answer") return {pass:r.type===e.type, why:r.type===e.type?"":`expected ${e.type}, got ${r.type}`};
+  if(r.type!=="answer") return {pass:false, why:`expected an answer, got ${r.type}`};
+  const p = r.plan;
+  for(const k of ["metric","location","group_by","start","end"]) if(p[k]!==e[k]) return {pass:false, why:`${k}: expected ${e[k]}, got ${p[k]}`};
+  if(e.compare && p.compare!==e.compare) return {pass:false, why:`compare: expected ${e.compare}, got ${p.compare}`};
+  const ids = e.location==="ALL" ? LOCS.map(l=>l.id) : [e.location];
+  if(e.group_by==="location"){
+    for(const row of r.main.rows){ const id=LOCS.find(l=>l.name===row.location).id, want=independent(e.metric,[id],e.start,e.end); if(Math.abs(want-row.value)>0.011) return {pass:false, why:`${row.location}: expected ${want}, got ${row.value}`}; }
+    return {pass:r.main.rows.length===ids.length, why:""};
+  }
+  const want = independent(e.metric, ids, e.start, e.end), got = r.main.rows[0]?.value;
+  return {pass:Math.abs(want-got)<=0.011, why:Math.abs(want-got)<=0.011?"":`value: expected ${want}, got ${got}`};
+}
+function expText(e){
+  if(e.type==="refuse") return "Refuse"; if(e.type==="blocked") return "Hold (data issue)";
+  const M=METRICS[e.metric], ids=e.location==="ALL"?LOCS.map(l=>l.id):[e.location];
+  return e.group_by==="location" ? `${M.name} by location` : `${M.name} = ${fmtVal(independent(e.metric,ids,e.start,e.end),M.fmt)}`;
+}
+function gotText(r){
+  if(r.type==="refuse") return "Refused"; if(r.type==="blocked") return "Held";
+  const M=METRICS[r.plan.metric]; return r.plan.group_by==="location" ? `${M.name} by location` : `${M.name} = ${fmtVal(r.main.rows[0]?.value,M.fmt)}`;
+}
+const goldenBtn = document.getElementById("rungolden");
+goldenBtn.onclick = async ()=>{
+  if(busy) return; busy = true; setBusy(true); goldenBtn.disabled = true;
+  const useClaude = mode!=="offline" && !!sampleFn;
+  const gout = document.getElementById("goldenout"), note = document.getElementById("goldennote"), results = [];
+  for(let i=0;i<GOLDEN.length;i++){
+    note.textContent = `Running ${i+1} of ${GOLDEN.length}…`;
+    let r; try { r = await singleAnswer(GOLDEN[i].q, useClaude); } catch(e){ r = {type:"error"}; }
+    const e = expectedFor(GOLDEN[i]);
+    results.push({g:GOLDEN[i], e, r, gr: r.type==="error" ? {pass:false, why:"error"} : grade(e, r)});
+  }
+  const passed = results.filter(x=>x.gr.pass).length, usedClaude = results.some(x=>x.r.routerUsed==="claude");
+  note.textContent = `${usedClaude?"Claude":"Rules"} router · ${SCEN.late||SCEN.dup?"with data issues on":"clean data"}`;
+  gout.innerHTML = `<div class="score"><span class="big">${passed}/${results.length}</span><span>passed (${Math.round(100*passed/results.length)}%)</span></div>
+  <div class="tablewrap"><table class="mini"><thead><tr><th>Question</th><th>Expected</th><th>Expo</th><th></th></tr></thead><tbody>${results.map(x=>`<tr><td>${esc(x.g.q)}</td><td>${esc(expText(x.e))}</td><td>${esc(x.r.type==="error"?"Error":gotText(x.r))}${x.gr.why?`<br><span class="note">${esc(x.gr.why)}</span>`:""}</td><td>${x.gr.pass?'<span class="pass">Pass</span>':'<span class="fail">Fail</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+  busy = false; setBusy(false); goldenBtn.disabled = false;
+};
+
+/* ================= Boot ================= */
+buildDB().then(async ()=>{
+  setBusy(false); goldenBtn.disabled = false; renderChecks(); renderBrowse();
+  renderSingle(await singleAnswer(qin.value.trim(), false));
+}).catch(e=>{ out.innerHTML = `<div class="callout no" style="margin-top:18px">The warehouse didn't load: ${esc(e && e.message || e)}. Refresh the page to try again.</div>`; });
+</script>
